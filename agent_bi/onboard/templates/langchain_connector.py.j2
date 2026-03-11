@@ -1,0 +1,31 @@
+"""
+AgentBI auto-generated connector for LangChain/LangGraph.
+Project: {{ project_name }}
+Discovered Agents: {{ agents | join(', ') }}
+"""
+
+import atexit
+
+import agentbi
+from agent_bi.telemetry.hooks.langchain import get_agentbi_callback
+
+
+def init_agentbi():
+    """Initialize AgentBI and expose the callback helper."""
+    agentbi.init(
+        project_name="{{ project_name }}",
+        project_path=".",
+        framework="{{ framework }}",
+        llm_provider="{{ llm_provider }}",
+        entry_point="{{ entry_point }}",
+        communication_pattern="{{ communication_pattern }}",
+        auto_instrument=True,
+        register=True,
+    )
+    atexit.register(agentbi.shutdown)
+    return get_agentbi_callback()
+
+
+if __name__ == "__main__":
+    init_agentbi()
+    print("Import `agentbi_connector`, call `init_agentbi()`, and pass the callback into {{ entry_point }}.")

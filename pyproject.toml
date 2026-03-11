@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-bi"
+version = "2.0.0"
+description = "Agent Observability, Diagnostics, and BI Platform"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = [
+    "fastapi>=0.100.0",
+    "uvicorn[standard]>=0.23.0",
+    "sqlmodel>=0.0.12",
+    "pydantic>=2.0.0",
+    "opentelemetry-api>=1.30.0",
+    "opentelemetry-sdk>=1.30.0",
+    "opentelemetry-exporter-otlp-proto-http>=1.30.0",
+    "requests",
+    "openai",
+    "jinja2",
+    "tiktoken",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "httpx",
+]
+
+[project.scripts]
+agentbi = "agent_bi.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["agent_bi*", "agentbi*"]

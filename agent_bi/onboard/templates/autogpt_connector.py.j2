@@ -1,0 +1,33 @@
+"""
+AgentBI Auto-Generated Connector for AutoGPT
+Project: {{ project_name }}
+"""
+
+import os
+import atexit
+from agent_bi.telemetry.interceptor import auto_instrument
+from agent_bi.telemetry.collector import get_collector
+from agent_bi.telemetry.hooks.autogpt import patch_autogpt_blocks
+
+def init_agentbi():
+    """
+    Initialize AgentBI telemetry for AutoGPT.
+    """
+    print(f"[AgentBI] Activating AutoGPT connector for {{ project_name }}...")
+    
+    os.environ.setdefault("AGENTBI_PROJECT_ID", "{{ project_name }}")
+    
+    # 1. Patch providers (OpenAI, etc.)
+    auto_instrument()
+    
+    # 2. Patch AutoGPT generic block execution
+    patch_autogpt_blocks()
+    
+    # 3. Graceful shutdown
+    atexit.register(lambda: get_collector().flush(force=True))
+    
+    print("[AgentBI] AutoGPT Telemetry active.")
+
+if __name__ == "__main__":
+    init_agentbi()
+    print("Connector ready. Import this early in the AutoGPT server lifecycle.")

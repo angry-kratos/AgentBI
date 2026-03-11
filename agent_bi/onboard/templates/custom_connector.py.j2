@@ -1,0 +1,29 @@
+"""
+AgentBI auto-generated connector for custom frameworks.
+Project: {{ project_name }}
+Communication pattern: {{ communication_pattern }}
+"""
+
+import atexit
+
+import agentbi
+
+
+def init_agentbi():
+    """Initialize AgentBI through the canonical runtime."""
+    agentbi.init(
+        project_name="{{ project_name }}",
+        project_path=".",
+        framework="{{ framework }}",
+        llm_provider="{{ llm_provider }}",
+        entry_point="{{ entry_point }}",
+        communication_pattern="{{ communication_pattern }}",
+        auto_instrument=True,
+        register=True,
+    )
+    atexit.register(agentbi.shutdown)
+
+
+if __name__ == "__main__":
+    init_agentbi()
+    print("Import `agentbi_connector` and call `init_agentbi()` near startup in {{ entry_point }}.")

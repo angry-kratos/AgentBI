@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AgentBI Platform</title>
+  <!-- Modern Fonts -->
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/styles.css">
+
+  <!-- Feather Icons -->
+  <script src="https://unpkg.com/feather-icons"></script>
+  <!-- D3 for DAG rendering -->
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <!-- Chart.js for Graphs -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body>
+  <div id="app">
+
+    <!-- Sidebar Navigation -->
+    <nav id="sidebar">
+      <div class="logo">
+        <div class="logo-icon"><i data-feather="cpu"></i></div>
+        <div class="logo-text">AgentBI</div>
+      </div>
+
+      <div class="nav-section">Main</div>
+      <ul class="sidebar-nav">
+        <li><a href="#" data-route="overview"><i data-feather="grid"></i> Dashboard</a></li>
+        <li><a href="#" data-route="sessions"><i data-feather="clock"></i> Sessions</a></li>
+        <li><a href="#" data-route="projects"><i data-feather="folder"></i> Projects</a></li>
+      </ul>
+
+      <div class="nav-section">System</div>
+      <ul class="sidebar-nav">
+        <li><a href="#" data-route="onboard"><i data-feather="plus-square"></i> Onboard</a></li>
+        <li><a href="#" data-route="settings"><i data-feather="settings"></i> Settings</a></li>
+      </ul>
+
+      <div style="flex:1"></div>
+
+      <div class="sidebar-footer">
+        <div class="user-avatar"></div>
+        <div class="user-info">
+          <div class="user-name">Local Daemon</div>
+          <div class="user-role">Self-Hosted</div>
+        </div>
+      </div>
+    </nav>
+
+    <!-- Main Content Wrapper -->
+    <div id="main-wrapper">
+
+      <!-- Global Header -->
+      <header id="header">
+        <div class="header-title" id="page-title">System Overview</div>
+
+        <input type="text" class="search-bar" placeholder="Search sessions or logs...">
+
+        <div class="header-actions">
+          <i data-feather="bell" style="color: var(--text-secondary); cursor: pointer;"></i>
+          <button class="btn btn-primary"><i data-feather="download"></i> Export</button>
+        </div>
+      </header>
+
+      <!-- Scrollable Page Content -->
+      <main id="content-scroll">
+        <div id="page-loader" style="display: none;">
+          <div class="spinner"></div>
+          <div>Loading Telemetry...</div>
+        </div>
+
+        <div id="page-content">
+          <!-- Dynamic Component Injection -->
+        </div>
+      </main>
+    </div>
+
+    <div id="toast-container" style="position: fixed; bottom: 20px; right: 20px; z-index: 9999;"></div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="/static/js/api.js" type="module"></script>
+  <script type="module" src="/static/js/main.js"></script>
+</body>
+
+</html>

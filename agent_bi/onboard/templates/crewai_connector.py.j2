@@ -1,0 +1,31 @@
+"""
+AgentBI auto-generated connector for CrewAI.
+Project: {{ project_name }}
+Discovered Agents: {{ agents | join(', ') }}
+"""
+
+import atexit
+
+import agentbi
+from agent_bi.telemetry.hooks.crewai import patch_crewai
+
+
+def init_agentbi():
+    """Initialize AgentBI and CrewAI patches."""
+    agentbi.init(
+        project_name="{{ project_name }}",
+        project_path=".",
+        framework="{{ framework }}",
+        llm_provider="{{ llm_provider }}",
+        entry_point="{{ entry_point }}",
+        communication_pattern="{{ communication_pattern }}",
+        auto_instrument=True,
+        register=True,
+    )
+    patch_crewai()
+    atexit.register(agentbi.shutdown)
+
+
+if __name__ == "__main__":
+    init_agentbi()
+    print("Import `agentbi_connector` and call `init_agentbi()` before crew kickoff in {{ entry_point }}.")
