@@ -1,3 +1,5 @@
+"""Compatibility re-export module for older `agentbi.sdk` imports."""
+
 from agent_bi.runtime import (
     agent,
     init,

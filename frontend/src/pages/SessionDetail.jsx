@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRightLeft, Braces, PlayCircle, Sparkles, TriangleAlert } from 'lucide-react';
+import { ArrowLeft, ArrowRightLeft, Braces, Info, PlayCircle, Sparkles, TriangleAlert } from 'lucide-react';
 import {
   getSessionDetail,
   getSessionDiagnosis,
@@ -92,8 +92,8 @@ export default function SessionDetail() {
     <div className="space-y-6">
       <PageIntro
         eyebrow="Session Detail"
-        title={`Trace ${sessionId.slice(0, 12)}`}
-        description={`${session.span_count || 0} spans, ${(session.total_tokens || 0).toLocaleString()} total tokens, $${(session.total_cost || 0).toFixed(4)} cost`}
+        title={session.primary_agent || session.primary_label || `Trace ${sessionId.slice(0, 12)}`}
+        description={`${session.project_name || session.project_id || 'Unknown project'} · ${session.span_count || 0} spans · ${(session.total_tokens || 0).toLocaleString()} total tokens · $${(session.total_cost || 0).toFixed(4)} cost`}
         actions={
           <>
             <Link className="secondary-button" to="/sessions">
@@ -108,10 +108,28 @@ export default function SessionDetail() {
         }
       />
 
+      {!session.contains_instrumented_llm ? (
+        <Card className="border-amber-400/20 bg-amber-500/10">
+          <div className="flex items-start gap-3">
+            <Info className="mt-0.5 h-5 w-5 text-amber-300" />
+            <div>
+              <p className="text-sm font-semibold text-white">This session contains orchestration traces, not LLM usage metrics</p>
+              <p className="mt-1 text-sm text-slate-300">
+                AgentBI captured the agent and operation boundaries here, but no instrumented LLM spans were emitted, so TTFT, token, and model fields stay empty.
+              </p>
+            </div>
+          </div>
+        </Card>
+      ) : null}
+
       <div className="grid gap-4 md:grid-cols-4">
         <Card><p className="eyebrow">Status</p><div className="mt-4"><StatusBadge value={session.status} /></div></Card>
         <Card><p className="eyebrow">Health</p><p className="mt-4 text-3xl font-semibold text-white">{session.health_score != null ? `${session.health_score}%` : 'Pending'}</p></Card>
-        <Card><p className="eyebrow">Project</p><p className="mt-4 truncate font-mono text-sm text-cyan-300">{session.project_id || 'unknown'}</p></Card>
+        <Card>
+          <p className="eyebrow">Project</p>
+          <p className="mt-4 truncate text-sm font-semibold text-white">{session.project_name || 'Unknown project'}</p>
+          <p className="mt-1 truncate font-mono text-xs text-cyan-300">{session.project_id || 'unknown'}</p>
+        </Card>
         <Card><p className="eyebrow">Window</p><p className="mt-4 text-sm text-slate-300">{formatTime(session.start_time)}</p></Card>
       </div>
 

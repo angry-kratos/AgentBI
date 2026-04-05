@@ -1,5 +1,7 @@
 # AgentBI Task Plan
 
+Execution tracker note: this file mixes completed milestones and remaining follow-up work. It is useful for project memory, but public release behavior should be described from the current code and `README.md`.
+
 This file converts the strategy in `AGENTBI_NEXT_EVOLUTION_PLAN.md` into a concrete execution flow.
 
 Rules for execution:

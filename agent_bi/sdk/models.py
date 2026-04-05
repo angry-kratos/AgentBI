@@ -1,7 +1,7 @@
 from enum import Enum
 from typing import Any, Dict, Optional
 from datetime import datetime
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 import uuid
 
 class SpanType(str, Enum):
@@ -16,6 +16,8 @@ class SpanType(str, Enum):
     ERROR = "ERROR"
 
 class StrictSpan(BaseModel):
+    model_config = ConfigDict(use_enum_values=True)
+
     span_id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     parent_span_id: Optional[str] = None
     session_id: str
@@ -25,9 +27,6 @@ class StrictSpan(BaseModel):
     start_time: datetime = Field(default_factory=datetime.utcnow)
     end_time: Optional[datetime] = None
     attributes: Dict[str, Any] = Field(default_factory=dict)
-
-    class Config:
-        use_enum_values = True
 
 class SessionInfo(BaseModel):
     session_id: str = Field(default_factory=lambda: str(uuid.uuid4()))

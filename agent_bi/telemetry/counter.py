@@ -9,6 +9,12 @@ import tiktoken
 # Pricing per 1M tokens (prompt, completion)
 PRICING_TABLE = {
     # OpenAI
+    "gpt-5.4": (2.50, 15.0),
+    "gpt-5.4-mini": (0.750, 4.500),
+    "gpt-5.4-nano": (0.200, 1.250),
+    "gpt-5": (1.250, 10.0),
+    "gpt-5-mini": (0.250, 2.0),
+    "gpt-5-nano": (0.050, 0.400),
     "gpt-4": (30.0, 60.0),
     "gpt-4-turbo": (10.0, 30.0),
     "gpt-4o": (2.50, 10.0),

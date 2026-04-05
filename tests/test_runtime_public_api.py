@@ -3,8 +3,10 @@ from __future__ import annotations
 import agent_bi.runtime as runtime
 import agent_bi
 import agentbi
+from agent_bi import cli
 from agent_bi import sdk as internal_sdk
 from agent_bi.telemetry.hooks import custom
+import asyncio
 
 
 class FakeCollector:
@@ -140,3 +142,40 @@ def test_auto_instrument_and_manual_decorators_can_coexist(monkeypatch):
     assert fake_collector.spans[0].attributes["agent_name"] == "Planner"
 
     agent_bi.shutdown()
+
+
+def test_async_manual_decorators_preserve_parent_span(monkeypatch):
+    fake_collector = FakeCollector()
+    monkeypatch.setattr(custom, "get_collector", lambda: fake_collector)
+
+    @agent_bi.workflow(name="AsyncWorkflow")
+    async def parent():
+        return await child()
+
+    @agent_bi.tool(name="AsyncSearch")
+    async def child():
+        return "ok"
+
+    result = asyncio.run(parent())
+
+    assert result == "ok"
+    assert len(fake_collector.spans) == 2
+
+    child_span, parent_span = fake_collector.spans
+    assert child_span.attributes["tool_name"] == "AsyncSearch"
+    assert parent_span.attributes["workflow_name"] == "AsyncWorkflow"
+    assert child_span.parent_span_id == parent_span.span_id
+
+
+def test_cli_normalizes_runtime_command_and_browser_url():
+    assert cli._normalize_command(["--", "python", "main.py"]) == ["python", "main.py"]
+    assert cli._normalize_command(["python", "main.py"]) == ["python", "main.py"]
+    assert cli._browser_url("0.0.0.0", 8010) == "http://127.0.0.1:8010"
+    assert cli._browser_url("127.0.0.1", 8010) == "http://127.0.0.1:8010"
+
+
+def test_cli_detects_python_entrypoints():
+    assert cli._is_python_entrypoint("python")
+    assert cli._is_python_entrypoint("python.exe")
+    assert cli._is_python_entrypoint("py")
+    assert not cli._is_python_entrypoint("node")

@@ -74,7 +74,7 @@ def run_release_checks(*, include_frontend: bool = True, include_onboarding: boo
                     "path": str(project_root),
                     "framework": "pypi_sdk",
                     "llm_provider": "self_hosted",
-                    "entry_point": str(project_root / "test_agent.py"),
+                    "entry_point": str(project_root / "examples" / "release_check" / "main.py"),
                     "analysis_summary": "Phase 12 release verification run.",
                 },
             )

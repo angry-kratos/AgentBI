@@ -16,6 +16,7 @@ class PaginationMeta(BaseModel):
 class SessionSummary(BaseModel):
     session_id: str
     project_id: str
+    project_name: Optional[str] = None
     status: str
     health_score: Optional[float] = None
     tags: list[str] = Field(default_factory=list)
@@ -24,6 +25,11 @@ class SessionSummary(BaseModel):
     total_tokens: int = 0
     total_cost: float = 0.0
     span_count: int = 0
+    primary_label: Optional[str] = None
+    primary_agent: Optional[str] = None
+    primary_model: Optional[str] = None
+    llm_call_count: int = 0
+    contains_instrumented_llm: bool = False
 
 
 class SessionListResponse(BaseModel):
@@ -34,6 +40,7 @@ class SessionListResponse(BaseModel):
 class SessionDetailResponse(BaseModel):
     session_id: str
     project_id: str
+    project_name: Optional[str] = None
     organization_id: str
     status: str
     health_score: Optional[float] = None
@@ -44,6 +51,11 @@ class SessionDetailResponse(BaseModel):
     total_cost: float = 0.0
     span_count: int = 0
     dag_snapshot: Optional[dict[str, Any]] = None
+    primary_label: Optional[str] = None
+    primary_agent: Optional[str] = None
+    primary_model: Optional[str] = None
+    llm_call_count: int = 0
+    contains_instrumented_llm: bool = False
 
 
 class SpanResponse(BaseModel):

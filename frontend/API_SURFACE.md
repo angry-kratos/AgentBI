@@ -1,47 +1,51 @@
 # Frontend Page to API Mapping
 
-This document records which pages currently depend on which backend endpoints.
+This file records the active page-to-endpoint contracts for the local dashboard.
 
 ## Routes
 
-- `/`: `Welcome.jsx`
-  - no API calls
-- `/dashboard`: `Dashboard.jsx`
-  - `GET /v1/stats`
+- `/`
+  - SPA shell or API fallback message
+- `/dashboard`
+  - `GET /v1/kpis/overview`
   - `GET /v1/projects`
   - `GET /v1/sessions`
   - `GET /v1/safety/anomalies`
-- `/projects`: `Projects.jsx`
+  - `GET /v1/analytics/ttft`
+- `/projects`
   - `GET /v1/projects`
   - `GET /v1/sessions`
-- `/sessions`: `Sessions.jsx`
+- `/sessions`
   - `GET /v1/sessions`
-- `/sessions/:sessionId`: `SessionDetail.jsx`
+- `/sessions/:sessionId`
   - `GET /v1/sessions/{session_id}`
   - `GET /v1/sessions/{session_id}/spans`
   - `GET /v1/sessions/{session_id}/events`
   - `GET /v1/sessions/{session_id}/diagnosis`
   - `POST /v1/sessions/{session_id}/diagnose`
-- `/analytics`: `Analytics.jsx`
-  - `GET /v1/sessions`
+- `/analytics`
   - `GET /v1/analytics`
-- `/diagnostics`: `Diagnostics.jsx`
+  - `GET /v1/analytics/ttft`
+  - `GET /v1/kpis/agents`
+  - `GET /v1/kpis/models`
+- `/diagnostics`
   - `GET /v1/diagnostics/health`
-- `/safety`: `Safety.jsx`
+- `/safety`
   - `GET /v1/safety/anomalies`
-- `/install`: `PackageSetup.jsx`
+- `/install`
   - `POST /v1/projects/register`
-- `/onboard`: `Onboard.jsx`
+- `/onboard`
   - `POST /v1/onboard`
-- `/settings`: `Settings.jsx`
-  - no API calls today
 
 ## Source of truth
 
-- Route definitions live in `frontend/src/App.jsx`
-- API client wrappers live in `frontend/src/services/api.js`
+- routes: `frontend/src/App.jsx`
+- API wrappers: `frontend/src/services/api.js`
 
-## Current gap
+## Product note
 
-- Frontend contracts still point mostly at raw-session and raw-span endpoints
-- rollup-backed KPI endpoints do not exist yet
+The dashboard is now documented as part of a runtime-first flow:
+
+1. `agentbi ui`
+2. `agentbi init(...)` or `agentbi run -- ...`
+3. inspect local sessions and analytics

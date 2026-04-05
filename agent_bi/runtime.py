@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import logging
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +19,8 @@ from agent_bi.telemetry.hooks.custom import (
     workflow,
 )
 from agent_bi.telemetry.core import bootstrap_telemetry
+
+logger = logging.getLogger(__name__)
 
 _STATE: dict[str, Any] = {
     "initialized": False,
@@ -124,7 +127,7 @@ def init(
                 analysis_summary="Registered via the unified AgentBI runtime.",
             )
         except requests.RequestException as exc:
-            print(f"[AgentBI] Project registration skipped: {exc}")
+            logger.warning("Project registration skipped: %s", exc)
 
     project_id = (registration or {}).get("project_id") or resolved_name
     os.environ["AGENTBI_PROJECT_ID"] = project_id
@@ -150,7 +153,7 @@ def init(
     _STATE["session_id"] = collector.session_id
     _STATE["registered"] = bool(registration)
 
-    print(f"[AgentBI] Package telemetry active for {resolved_name} ({project_id}).")
+    logger.info("Package telemetry active for %s (%s).", resolved_name, project_id)
 
     return {
         "project_id": project_id,

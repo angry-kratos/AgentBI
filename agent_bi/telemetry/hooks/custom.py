@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextvars
 import functools
+import inspect
 import time
 import uuid
 from typing import Any, Optional
@@ -80,14 +81,8 @@ def _decorate(
     def decorator(func):
         entity_name = name or func.__name__
 
-        @functools.wraps(func)
-        def wrapper(*args, **kwargs):
+        def _build_attrs(args: tuple[Any, ...], kwargs: dict[str, Any]) -> dict[str, Any]:
             start_time = time.time()
-            collector = get_collector()
-            parent_span_id = _current_span_id.get()
-            span_id = str(uuid.uuid4())
-            token = _current_span_id.set(span_id)
-
             attrs = {
                 "function": func.__name__,
                 "args": _serialize_call(args, kwargs),
@@ -95,21 +90,115 @@ def _decorate(
             attrs.update(_semantic_attributes(kind, entity_name, args, kwargs, extra_attributes))
             if extra_attributes:
                 attrs.update(extra_attributes)
+            return attrs, start_time
 
-            start_event_type, end_event_type = _EVENT_TYPE_MAP[kind]
+        def _begin_call(collector, span_id: str, parent_span_id: str | None, attrs: dict[str, Any]) -> None:
+            start_event_type, _ = _EVENT_TYPE_MAP[kind]
+            _record_event_if_supported(
+                collector,
+                create_structured_event(
+                    session_id=collector.session_id,
+                    event_type=start_event_type,
+                    span_id=span_id,
+                    parent_span_id=parent_span_id,
+                    attributes=attrs,
+                    context={attr_name: entity_name},
+                ),
+            )
+
+        def _finish_call(
+            collector,
+            *,
+            span_id: str,
+            parent_span_id: str | None,
+            attrs: dict[str, Any],
+            start_time: float,
+            token,
+        ) -> None:
+            _, end_event_type = _EVENT_TYPE_MAP[kind]
+            _current_span_id.reset(token)
+            end_time = time.time()
+            span = create_span(
+                session_id=collector.session_id,
+                span_type=span_type,
+                start_time=start_time,
+                end_time=end_time,
+                parent_span_id=parent_span_id,
+                attributes=attrs,
+            )
+            span.span_id = span_id
+            collector.record_span(span)
+            _record_event_if_supported(
+                collector,
+                create_structured_event(
+                    session_id=collector.session_id,
+                    event_type=end_event_type,
+                    span_id=span_id,
+                    parent_span_id=parent_span_id,
+                    attributes=attrs,
+                    metrics={"duration_ms": span.duration_ms or 0.0},
+                    context={attr_name: entity_name},
+                ),
+            )
+
+        @functools.wraps(func)
+        def wrapper(*args, **kwargs):
+            collector = get_collector()
+            parent_span_id = _current_span_id.get()
+            span_id = str(uuid.uuid4())
+            token = _current_span_id.set(span_id)
+            attrs, start_time = _build_attrs(args, kwargs)
+
             try:
-                _record_event_if_supported(
-                    collector,
-                    create_structured_event(
-                        session_id=collector.session_id,
-                        event_type=start_event_type,
-                        span_id=span_id,
-                        parent_span_id=parent_span_id,
-                        attributes=attrs,
-                        context={attr_name: entity_name},
-                    ),
-                )
+                _begin_call(collector, span_id, parent_span_id, attrs)
                 result = func(*args, **kwargs)
+                attrs["status"] = "success"
+                if isinstance(result, str):
+                    attrs["result_preview"] = result[:300]
+                if kind == "tool":
+                    attrs.update(
+                        normalize_tool_attributes(
+                            name=entity_name,
+                            arguments={"args": args, "kwargs": kwargs},
+                            result=result,
+                            status="success",
+                        )
+                    )
+                return result
+            except Exception as exc:
+                attrs["status"] = "error"
+                attrs["error_type"] = type(exc).__name__
+                attrs["error_msg"] = str(exc)[:200]
+                if kind == "tool":
+                    attrs.update(
+                        normalize_tool_attributes(
+                            name=entity_name,
+                            arguments={"args": args, "kwargs": kwargs},
+                            status="error",
+                        )
+                )
+                raise
+            finally:
+                _finish_call(
+                    collector,
+                    span_id=span_id,
+                    parent_span_id=parent_span_id,
+                    attrs=attrs,
+                    start_time=start_time,
+                    token=token,
+                )
+
+        @functools.wraps(func)
+        async def async_wrapper(*args, **kwargs):
+            collector = get_collector()
+            parent_span_id = _current_span_id.get()
+            span_id = str(uuid.uuid4())
+            token = _current_span_id.set(span_id)
+            attrs, start_time = _build_attrs(args, kwargs)
+
+            try:
+                _begin_call(collector, span_id, parent_span_id, attrs)
+                result = await func(*args, **kwargs)
                 attrs["status"] = "success"
                 if isinstance(result, str):
                     attrs["result_preview"] = result[:300]
@@ -137,31 +226,17 @@ def _decorate(
                     )
                 raise
             finally:
-                _current_span_id.reset(token)
-                end_time = time.time()
-                span = create_span(
-                    session_id=collector.session_id,
-                    span_type=span_type,
-                    start_time=start_time,
-                    end_time=end_time,
-                    parent_span_id=parent_span_id,
-                    attributes=attrs,
-                )
-                span.span_id = span_id
-                collector.record_span(span)
-                _record_event_if_supported(
+                _finish_call(
                     collector,
-                    create_structured_event(
-                        session_id=collector.session_id,
-                        event_type=end_event_type,
-                        span_id=span_id,
-                        parent_span_id=parent_span_id,
-                        attributes=attrs,
-                        metrics={"duration_ms": span.duration_ms or 0.0},
-                        context={attr_name: entity_name},
-                    ),
+                    span_id=span_id,
+                    parent_span_id=parent_span_id,
+                    attrs=attrs,
+                    start_time=start_time,
+                    token=token,
                 )
 
+        if inspect.iscoroutinefunction(func):
+            return async_wrapper
         return wrapper
 
     return decorator

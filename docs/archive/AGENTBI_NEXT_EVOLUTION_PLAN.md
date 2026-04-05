@@ -1,5 +1,7 @@
 # AgentBI Next Evolution Plan
 
+Historical strategy note: this document captures longer-term direction and architecture intent. For the current OSS alpha, prefer `README.md`, `CONSTITUTION.md`, and the live code as the primary sources of truth.
+
 ## Goal
 Build AgentBI into a local-first, enterprise-ready BI and observability platform for AI agents:
 

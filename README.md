@@ -1,33 +1,64 @@
 # AgentBI
 
-AgentBI is a local-first observability and BI platform for agentic systems. It combines a canonical Python runtime, OTel-backed telemetry internals, SQLite-first storage, onboarding for existing codebases, and a dashboard for session drilldown, KPI analysis, TTFT, and detector-backed diagnostics.
+![Python](https://img.shields.io/badge/python-3.9%2B-blue)
+![License](https://img.shields.io/badge/license-MIT-green)
 
-## Current architecture
+AgentBI is a local-first alpha for observability and BI for AI agent systems.
 
-- `agentbi/` is the public SDK facade
-- `agent_bi/runtime.py` is the canonical runtime entrypoint
-- `agent_bi/sdk/` is compatibility-only and should not gain new runtime features
-- `agent_bi/telemetry/core/` owns the OTel tracer, meter, context, and semconv helpers
-- `frontend/` is the active dashboard
-- `agent_bi/dashboard_old/` is legacy fallback/reference only
+It is built around one simple idea: you should be able to instrument an agent app, keep the data on your machine, and inspect sessions, TTFT, KPIs, diagnostics, and drilldowns without needing a hosted platform.
 
-See [agent_bi/api/ARCHITECTURE.md](agent_bi/api/ARCHITECTURE.md) for the backend module layout and storage contracts.
+## What AgentBI Is Best At
+
+- low-friction runtime setup with `agentbi.init(...)` or `agentbi run -- ...`
+- local SQLite-backed telemetry by default
+- manual tracing for orchestrators, agents, tools, and workflows
+- session drilldown, analytics, diagnostics, and KPI views in a local dashboard
+- onboarding existing repos when you want a generated connector as a starting point
+
+## Alpha Status
+
+AgentBI is an open-source alpha. It is strong enough for local experimentation, internal evaluation, demos, and early real-system integrations.
+
+### Supported now
+
+- `agentbi.init(...)`
+- `agentbi.run -- ...`
+- manual decorators: `agent`, `workflow`, `task`, `operation`, `tool`, `trace`
+- OpenAI-compatible auto-instrumentation
+- Anthropic auto-instrumentation
+- SQLite-first local persistence
+- FastAPI APIs for sessions, spans, events, analytics, diagnostics, and onboarding
+- React dashboard served from the local API when `frontend/dist` exists
+
+### Best-effort or partial
+
+- onboarding and generated connectors on complex repos
+- Ollama through OpenAI-compatible paths
+- framework-heavy multi-agent systems without a few manual decorators
+- end-to-end trace propagation across multiple processes or services
+
+### Not the promise of this alpha
+
+- enterprise-ready production guarantees
+- hosted SaaS workflows
+- broad provider coverage across every framework and SDK
+- multi-tenant auth, billing, or enterprise controls
 
 ## Quickstart
 
-1. Install the package and dev dependencies:
+### 1. Install
 
 ```bash
 pip install -e .[dev]
 ```
 
-2. Start the local API:
+### 2. Start the local UI/API
 
 ```bash
-uvicorn agent_bi.api.main:app --reload
+agentbi ui
 ```
 
-3. Instrument your agent code with the canonical facade:
+### 3. Instrument code
 
 ```python
 import agentbi
@@ -44,7 +75,13 @@ finally:
     agentbi.shutdown()
 ```
 
-4. Build the dashboard when needed:
+### 4. Or run an existing Python entrypoint
+
+```bash
+agentbi run -- python main.py
+```
+
+### 5. Build the dashboard when needed
 
 ```bash
 cd frontend
@@ -52,41 +89,108 @@ npm install
 npm run build
 ```
 
-## Manual instrumentation
+Recommended Node.js version for the current Vite toolchain: `20.19+` or `22.12+`.
 
-AgentBI keeps manual decorators additive to auto-instrumentation:
+## The Three Integration Modes
+
+### 1. Runtime-first
+
+Use this first.
+
+- `agentbi.init(...)`
+- `agentbi run -- python ...`
+
+This is the fastest path to value and the default story for the project.
+
+### 2. High-fidelity manual instrumentation
+
+Use decorators when you want meaningful business and orchestration boundaries:
 
 - `@agentbi.agent`
-- `@agentbi.task`
 - `@agentbi.workflow`
+- `@agentbi.task`
 - `@agentbi.operation`
 - `@agentbi.tool`
 - `@agentbi.trace`
 
-Legacy aliases `agentbi.trace_agent` and `agentbi.trace_tool` remain available.
+### 3. Advanced onboarding
 
-## Onboarding existing projects
-
-Point AgentBI at an existing repository to scan files, infer framework/provider details, and generate an `agentbi_connector.py`:
+Use onboarding when you want AgentBI to scan a codebase and generate a connector:
 
 ```bash
 agentbi onboard --path path/to/project
 ```
 
-## Release verification
+This is powerful, but it is not the recommended first step for new users.
 
-Phase 12 adds a local release-readiness path you can run before shipping:
+## Public Commands
 
 ```bash
+agentbi --help
+agentbi ui --help
+agentbi run --help
+agentbi onboard --help
+agentbi reset-local-data --include-projects -y
 agentbi verify-release
 agentbi benchmark --sessions 250 --spans-per-session 8
+pytest -q
 ```
 
-`verify-release` checks project registration, runtime export to SQLite, API drilldowns, onboarding, and the frontend build when dependencies are installed. `benchmark` seeds a representative local dataset and measures the main read paths.
+## Local-First Defaults
 
-## Additional docs
+- telemetry is stored in `.agentbi/agentbi.db` by default
+- dead-letter payloads live under `.agentbi/`
+- the FastAPI app serves the built SPA from `frontend/dist`
+- no cloud account is required for the happy path
+- local data can be wiped with `agentbi reset-local-data`
 
-- [AGENTBI_NEXT_EVOLUTION_PLAN.md](AGENTBI_NEXT_EVOLUTION_PLAN.md)
-- [TASK.md](TASK.md)
+## Supported Matrix
+
+### Auto-instrumented paths
+
+- OpenAI-compatible SDKs: supported
+- Anthropic SDKs: supported
+
+### Manual instrumentation paths
+
+- orchestrators and workflows: supported
+- custom tool boundaries: supported
+- multi-agent systems with manual decorators: supported
+
+### Advanced onboarding paths
+
+- codebase scan: supported
+- generated connectors: alpha / best-effort
+
+## Real Systems
+
+See [docs/REAL_SYSTEMS.md](docs/REAL_SYSTEMS.md) for the practical guidance on using AgentBI with real apps and multi-agent systems.
+
+## Validation for Shipping
+
+The current alpha release gate is:
+
+- `pytest -q`
+- `agentbi verify-release`
+- `npm run build` in `frontend`
+
+## Repo Map
+
+- `agentbi/`: public runtime facade
+- `agent_bi/runtime.py`: canonical runtime
+- `agent_bi/cli.py`: runtime-first CLI
+- `agent_bi/telemetry/`: instrumentation and exporters
+- `agent_bi/api/`: FastAPI backend
+- `frontend/`: active dashboard
+- `docs/archive/`: historical planning docs kept for context only
+
+## Docs
+
+- [CONSTITUTION.md](CONSTITUTION.md)
 - [MIGRATION_GUIDE.md](MIGRATION_GUIDE.md)
+- [ROADMAP.md](ROADMAP.md)
+- [DEMO.md](DEMO.md)
+- [docs/REAL_SYSTEMS.md](docs/REAL_SYSTEMS.md)
+- [agent_bi/api/ARCHITECTURE.md](agent_bi/api/ARCHITECTURE.md)
 - [frontend/README.md](frontend/README.md)
+- [frontend/API_SURFACE.md](frontend/API_SURFACE.md)

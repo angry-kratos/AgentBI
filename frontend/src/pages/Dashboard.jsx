@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { ArrowRight, Bot, Sparkles, TimerReset, TriangleAlert, Waves } from 'lucide-react';
+import { ArrowRight, Bot, Info, Sparkles, TimerReset, TriangleAlert, Waves } from 'lucide-react';
 import {
   getAgentScorecards,
   getOverviewKpis,
@@ -15,6 +15,10 @@ import { Card, EmptyState, LoadingState, PageIntro, StatCard, StatusBadge } from
 
 function formatCompactNumber(value) {
   return new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(value || 0);
+}
+
+function sessionHeadline(session) {
+  return session.primary_agent || session.primary_label || session.project_name || session.project_id || session.session_id.slice(0, 8);
 }
 
 export default function Dashboard() {
@@ -70,6 +74,16 @@ export default function Dashboard() {
       .slice(0, 5);
   }, [stats]);
 
+  const visibleSessions = useMemo(
+    () => sessions.filter((session) => session.span_count > 0 || session.project_name),
+    [sessions],
+  );
+
+  const instrumentationExplainer = useMemo(() => {
+    if ((overview?.total_tokens || 0) > 0 || (overview?.active_models || 0) > 0) return null;
+    return 'This run is currently showing manual and orchestration telemetry only. Token, model, and cost charts populate when AgentBI captures instrumented LLM calls.';
+  }, [overview]);
+
   if (loading) return <LoadingState label="Loading overview..." />;
   if (!stats || !overview || !ttft) {
     return <EmptyState title="No telemetry yet" description="Register a project and run it through the package flow to populate the BI surface." />;
@@ -80,7 +94,7 @@ export default function Dashboard() {
       <PageIntro
         eyebrow="Overview"
         title="Agent BI command center"
-        description="Rollup-backed operating view for TTFT, anomaly pressure, model efficiency, and the agents carrying most of the system load."
+        description="Start with Latest sessions, then open one trace. Analytics becomes more useful once model calls and token usage are being captured."
         actions={
           <>
             <Link className="secondary-button" to="/analytics">
@@ -94,6 +108,18 @@ export default function Dashboard() {
           </>
         }
       />
+
+      {instrumentationExplainer ? (
+        <Card className="border-amber-400/20 bg-amber-500/10">
+          <div className="flex items-start gap-3">
+            <Info className="mt-0.5 h-5 w-5 text-amber-300" />
+            <div>
+              <p className="text-sm font-semibold text-white">Why are tokens and cost still zero?</p>
+              <p className="mt-1 text-sm text-slate-300">{instrumentationExplainer}</p>
+            </div>
+          </div>
+        </Card>
+      ) : null}
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-6">
         <StatCard label="Tracked Sessions" value={overview.total_sessions.toLocaleString()} hint={`${overview.total_projects} projects`} tone="accent" />
@@ -244,10 +270,10 @@ export default function Dashboard() {
             </Link>
           </div>
           <div className="space-y-3">
-            {sessions.length === 0 ? (
+            {visibleSessions.length === 0 ? (
               <EmptyState title="No sessions yet" description="Once an onboarded project runs, each execution will appear here." />
             ) : (
-              sessions.map((session) => (
+              visibleSessions.map((session) => (
                 <Link
                   key={session.session_id}
                   to={`/sessions/${session.session_id}`}
@@ -255,12 +281,13 @@ export default function Dashboard() {
                 >
                   <div>
                     <div className="flex items-center gap-3">
-                      <p className="font-mono text-sm text-cyan-300">{session.session_id.slice(0, 8)}</p>
+                      <p className="text-sm font-semibold text-white">{sessionHeadline(session)}</p>
                       <StatusBadge value={session.status} />
                     </div>
                     <p className="mt-2 text-sm text-slate-400">
-                      {session.span_count || 0} spans, {(session.total_tokens || 0).toLocaleString()} tokens, ${(session.total_cost || 0).toFixed(4)}
+                      {session.project_name || session.project_id || 'Unknown project'} · {session.span_count || 0} spans · {(session.total_tokens || 0).toLocaleString()} tokens · ${(session.total_cost || 0).toFixed(4)}
                     </p>
+                    <p className="mt-1 font-mono text-xs text-slate-500">{session.session_id.slice(0, 12)}</p>
                   </div>
                   <ArrowRight className="h-4 w-4 text-slate-500" />
                 </Link>

@@ -1,4 +1,6 @@
-from .sdk import (
+"""Public AgentBI runtime surface."""
+
+from agent_bi.runtime import (
     agent,
     init,
     operation,

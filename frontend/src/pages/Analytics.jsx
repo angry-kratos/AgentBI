@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { Loader2, TimerReset, Wallet } from 'lucide-react';
+import { Info, Loader2, TimerReset, Wallet } from 'lucide-react';
 import { getAgentScorecards, getAnalytics, getModelScorecards, getSessions, getTTFTAnalytics } from '../services/api';
 import { Card, EmptyState, PageIntro } from '../components/ui';
 
@@ -50,13 +50,29 @@ export default function Analytics() {
     );
   }
 
+  const lacksModelTelemetry = models.length === 0 && analytics.total_tokens === 0;
+
   return (
     <div className="space-y-6">
       <PageIntro
         eyebrow="Analytics"
         title="Latency, cost, and agent scorecards"
-        description="Compare models by TTFT, spot spend outliers, and rank agents by throughput and execution cost."
+        description="This page is most useful once AgentBI is capturing LLM spans. For manual-only runs, focus on the agent scorecards and session explorer first."
       />
+
+      {lacksModelTelemetry ? (
+        <Card className="border-amber-400/20 bg-amber-500/10">
+          <div className="flex items-start gap-3">
+            <Info className="mt-0.5 h-5 w-5 text-amber-300" />
+            <div>
+              <p className="text-sm font-semibold text-white">No model telemetry captured yet</p>
+              <p className="mt-1 text-sm text-slate-300">
+                The current banking-system run is mostly manual orchestration tracing, so token, model, TTFT, and spend views stay sparse until instrumented LLM calls are present.
+              </p>
+            </div>
+          </div>
+        </Card>
+      ) : null}
 
       <Card className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex gap-2">

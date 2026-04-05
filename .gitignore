@@ -20,12 +20,18 @@ dist/
 pip-wheel-metadata/
 
 # Local runtime state
+.agentbi/
 *.db
 *.db-shm
 *.db-wal
 *.sqlite
 *.sqlite3
 agentbi_dead_letters.jsonl
+agentbi_dead_letters*.jsonl
+*.log
+*.tmp
+tmp/
+temp/
 
 # Environment
 .env
@@ -34,6 +40,7 @@ agentbi_dead_letters.jsonl
 # Frontend
 frontend/node_modules/
 frontend/dist/
+frontend/.vite/
 
 # Editors and OS
 .idea/
@@ -43,3 +50,4 @@ Thumbs.db
 
 # Generated onboarding artifacts
 examples/*/agentbi_connector.py
+agentbi_connector.py

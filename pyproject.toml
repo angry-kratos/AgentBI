@@ -4,10 +4,27 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent-bi"
-version = "2.0.0"
-description = "Agent Observability, Diagnostics, and BI Platform"
+version = "0.1.0a1"
+description = "Local-first observability and BI for AI agent systems"
 readme = "README.md"
 requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [
+    { name = "Akarsh Jha" },
+]
+keywords = ["agents", "observability", "telemetry", "opentelemetry", "sqlite", "fastapi", "react"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Framework :: FastAPI",
+    "Topic :: Software Development :: Libraries",
+    "Topic :: System :: Monitoring",
+]
 dependencies = [
     "fastapi>=0.100.0",
     "uvicorn[standard]>=0.23.0",

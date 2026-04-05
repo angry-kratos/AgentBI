@@ -1,16 +1,13 @@
 # AgentBI Migration Guide
 
-This guide covers the runtime changes introduced by the unified AgentBI v2 architecture.
+AgentBI now teaches one primary story:
 
-## What changed
+- import `agentbi`
+- call `agentbi.init(...)`
+- use `agentbi run -- ...` when you want wrapper-style bootstrap
+- open the local stack with `agentbi ui`
 
-- `agentbi` is the canonical public namespace.
-- `agent_bi/runtime.py` is the runtime source of truth.
-- `agent_bi/sdk/` remains only for compatibility.
-- OTel is now the internal telemetry backbone, but local SQLite remains the default storage path.
-- Manual decorators and auto-instrumentation now share the same collector/export pipeline.
-
-## Update imports
+## Import migration
 
 Prefer:
 
@@ -18,14 +15,14 @@ Prefer:
 import agentbi
 ```
 
-Instead of reaching into internal modules like:
+Instead of:
 
 ```python
 from agent_bi.telemetry.interceptor import auto_instrument
-from agent_bi.telemetry.collector import get_collector
+from agent_bi.telemetry.hooks.custom import trace_agent
 ```
 
-## Update initialization
+## Initialization migration
 
 Old style:
 
@@ -43,16 +40,13 @@ import agentbi
 agentbi.init(project_name="my-project", register=False, auto_instrument=True)
 ```
 
-Always pair `init()` with `shutdown()`:
+Always pair it with:
 
 ```python
-try:
-    run()
-finally:
-    agentbi.shutdown()
+agentbi.shutdown()
 ```
 
-## Update manual tracing
+## Decorator migration
 
 Old style:
 
@@ -74,26 +68,19 @@ def search():
     ...
 ```
 
-Backward-compatible aliases `agentbi.trace_agent` and `agentbi.trace_tool` still work, but new code should prefer the unified decorator family.
+Compatibility aliases `agentbi.trace_agent` and `agentbi.trace_tool` still exist, but new code should use the unified decorator family.
 
-## Runtime config
+## CLI migration
 
-The main runtime knobs now live behind `agent_bi.core.config.Config` and environment variables:
-
-- `AGENTBI_API_URL`
-- `DATABASE_URL`
-- `AGENTBI_EXPORTER_LOCAL_ENABLED`
-- `AGENTBI_EXPORTER_HTTP_ENABLED`
-- `AGENTBI_OTEL_EXPORTER_OTLP_ENDPOINT`
-- `RETENTION_DAYS`
-
-## Release verification
-
-Before shipping a refactor or release candidate:
+Prefer:
 
 ```bash
-agentbi verify-release
-agentbi benchmark
+agentbi ui
+agentbi run -- python main.py
 ```
 
-That validates the public runtime, SQLite export path, API contracts, onboarding flow, and frontend build.
+Onboarding still exists, but it is now considered an advanced path:
+
+```bash
+agentbi onboard --path path/to/project
+```

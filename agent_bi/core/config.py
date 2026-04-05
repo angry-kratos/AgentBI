@@ -7,7 +7,8 @@ from pathlib import Path
 class Config:
     """Central configuration singleton. All settings read from env with sensible defaults."""
 
-    _DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent.parent / "agentbi.db"
+    _STATE_DIR = Path(__file__).resolve().parent.parent.parent / ".agentbi"
+    _DEFAULT_DB_PATH = _STATE_DIR / "agentbi.db"
 
     # ── LLM / Ollama ──
     OLLAMA_BASE_URL: str = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434/v1")
@@ -62,12 +63,8 @@ class Config:
 
     @staticmethod
     def dashboard_dir() -> Path:
-        """Return the preferred frontend build directory."""
-        project_root = Config.project_root()
-        dist_dir = project_root / "frontend" / "dist"
-        if dist_dir.exists():
-            return dist_dir
-        return project_root / "agent_bi" / "dashboard"
+        """Return the frontend build directory expected by the SPA routes."""
+        return Config.project_root() / "frontend" / "dist"
 
     @staticmethod
     def api_url() -> str:
@@ -98,4 +95,4 @@ class Config:
 
     @staticmethod
     def telemetry_dead_letter_path() -> Path:
-        return Path(os.getenv("AGENTBI_DEAD_LETTER_PATH", str(Config.project_root() / "agentbi_dead_letters.jsonl")))
+        return Path(os.getenv("AGENTBI_DEAD_LETTER_PATH", str(Config._STATE_DIR / "dead_letters.jsonl")))

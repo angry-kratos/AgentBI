@@ -18,10 +18,61 @@ from agent_bi.api.models.contracts import (
     SessionListResponse,
     SpanListResponse,
 )
-from agent_bi.api.models.database import DiagnosisReportRecord, EventRecord, SessionRecord, SpanRecord, get_session
+from agent_bi.api.models.database import DiagnosisReportRecord, EventRecord, ProjectRecord, SessionRecord, SpanRecord, get_session
 from agent_bi.api.routes.common import close_stale_sessions, parse_datetime
 
 router = APIRouter()
+
+
+def _span_label(attrs: dict) -> str | None:
+    return (
+        attrs.get("agent.name")
+        or attrs.get("agent_name")
+        or attrs.get("workflow.name")
+        or attrs.get("workflow_name")
+        or attrs.get("operation.name")
+        or attrs.get("operation_name")
+        or attrs.get("tool.name")
+        or attrs.get("tool_name")
+        or attrs.get("function")
+    )
+
+
+def _derive_session_summary(session: SessionRecord, spans: list[SpanRecord], project_name: str | None = None) -> dict:
+    primary_label = None
+    primary_agent = None
+    primary_model = None
+    llm_call_count = 0
+
+    for span in spans:
+        attrs = span.attrs
+        if primary_label is None:
+            primary_label = _span_label(attrs)
+        if primary_agent is None:
+            primary_agent = attrs.get("agent.name") or attrs.get("agent_name")
+        if span.span_type == "LLM_CALL":
+            llm_call_count += 1
+            if primary_model is None:
+                primary_model = attrs.get("gen_ai.request.model") or attrs.get("model")
+
+    return {
+        "session_id": session.session_id,
+        "project_id": session.project_id,
+        "project_name": project_name,
+        "status": session.status,
+        "health_score": session.health_score,
+        "tags": session.tags_list,
+        "start_time": str(session.start_time) if session.start_time else None,
+        "end_time": str(session.end_time) if session.end_time else None,
+        "total_tokens": session.total_tokens,
+        "total_cost": session.total_cost,
+        "span_count": session.span_count,
+        "primary_label": primary_label,
+        "primary_agent": primary_agent,
+        "primary_model": primary_model,
+        "llm_call_count": llm_call_count,
+        "contains_instrumented_llm": llm_call_count > 0,
+    }
 
 
 @router.get("/v1/sessions", response_model=SessionListResponse)
@@ -46,9 +97,15 @@ async def list_sessions(
             stmt = stmt.where(SessionRecord.status == status)
 
         results = db.exec(stmt).all()
+        project_ids = sorted({session.project_id for session in results if session.project_id})
+        project_names = {}
+        if project_ids:
+            projects = db.exec(select(ProjectRecord).where(ProjectRecord.project_id.in_(project_ids))).all()
+            project_names = {project.project_id: project.name for project in projects}
+
         start_bound = parse_datetime(date_from)
         end_bound = parse_datetime(date_to)
-        sessions = []
+        candidate_sessions: list[SessionRecord] = []
         for session in results:
             tags = session.tags_list
             if tag and tag not in tags:
@@ -72,20 +129,23 @@ async def list_sessions(
                     break
                 if not matches:
                     continue
-            sessions.append(
-                {
-                    "session_id": session.session_id,
-                    "project_id": session.project_id,
-                    "status": session.status,
-                    "health_score": session.health_score,
-                    "tags": tags,
-                    "start_time": str(session.start_time) if session.start_time else None,
-                    "end_time": str(session.end_time) if session.end_time else None,
-                    "total_tokens": session.total_tokens,
-                    "total_cost": session.total_cost,
-                    "span_count": session.span_count,
-                }
+            candidate_sessions.append(session)
+
+        candidate_ids = [session.session_id for session in candidate_sessions]
+        spans_by_session: dict[str, list[SpanRecord]] = {session_id: [] for session_id in candidate_ids}
+        if candidate_ids:
+            related_spans = db.exec(select(SpanRecord).where(SpanRecord.session_id.in_(candidate_ids))).all()
+            for span in related_spans:
+                spans_by_session.setdefault(span.session_id, []).append(span)
+
+        sessions = [
+            _derive_session_summary(
+                session,
+                spans_by_session.get(session.session_id, []),
+                project_name=project_names.get(session.project_id),
             )
+            for session in candidate_sessions
+        ]
 
         total = len(sessions)
         return {
@@ -101,19 +161,13 @@ async def get_session_detail(session_id: str):
         session = db.exec(select(SessionRecord).where(SessionRecord.session_id == session_id)).first()
         if not session:
             raise HTTPException(404, "Session not found")
+        spans = db.exec(select(SpanRecord).where(SpanRecord.session_id == session_id).order_by(SpanRecord.start_time)).all()
+        project = db.exec(select(ProjectRecord).where(ProjectRecord.project_id == session.project_id)).first()
+        summary = _derive_session_summary(session, spans, project_name=project.name if project else None)
 
         return {
-            "session_id": session.session_id,
-            "project_id": session.project_id,
+            **summary,
             "organization_id": session.organization_id,
-            "status": session.status,
-            "health_score": session.health_score,
-            "tags": session.tags_list,
-            "start_time": str(session.start_time) if session.start_time else None,
-            "end_time": str(session.end_time) if session.end_time else None,
-            "total_tokens": session.total_tokens,
-            "total_cost": session.total_cost,
-            "span_count": session.span_count,
             "dag_snapshot": json.loads(session.dag_snapshot) if session.dag_snapshot else None,
         }
 

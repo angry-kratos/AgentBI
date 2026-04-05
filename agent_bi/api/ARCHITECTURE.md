@@ -1,76 +1,55 @@
 # AgentBI API Architecture
 
-This note freezes the current backend shape before more telemetry and BI work lands.
+This note describes the active backend shape for the runtime-first alpha.
 
-## Canonical runtime surface
+## Product contract
 
-Public package entrypoints:
-
-- `agentbi.init`
-- `agentbi.shutdown`
-- `agentbi.register_project`
-- `agentbi.agent`
-- `agentbi.task`
-- `agentbi.workflow`
-- `agentbi.operation`
-- `agentbi.tool`
-- `agentbi.trace`
-- `agentbi.trace_agent`
-- `agentbi.trace_tool`
-
-Implementation source of truth:
-
-- `agentbi/` is the ergonomic public facade
+- `agentbi` is the public integration surface
 - `agent_bi/runtime.py` is the canonical runtime implementation
-- `agent_bi/sdk/` is legacy compatibility surface and should not grow new behavior
+- `agent_bi/cli.py` exposes the runtime-first local commands
+- onboarding is supported, but it is not the default entry path
 
-## API module layout
+## API assembly
 
-`agent_bi/api/main.py` now assembles the app and includes routers only.
+`agent_bi/api/main.py` builds the FastAPI app and includes the route modules.
 
-Route ownership:
+### Route ownership
 
 - `routes/onboard.py`: onboarding and project registration
 - `routes/ingest.py`: telemetry ingestion
-- `routes/sessions.py`: session detail, spans, events, diagnosis, end-session
-- `routes/analytics.py`: `/v1/stats` and `/v1/analytics`
+- `routes/sessions.py`: sessions, spans, events, diagnosis, end-session
+- `routes/analytics.py`: KPIs, analytics, TTFT, agent scorecards, model scorecards
 - `routes/safety.py`: anomaly summaries
 - `routes/diagnostics.py`: health summary
-- `routes/spa.py`: frontend static assets and SPA fallback
+- `routes/spa.py`: built dashboard assets and SPA fallback
 
-Shared route helpers:
+## Storage model
 
-- `routes/common.py`: stale-session cleanup and datetime parsing
+Tables actively used by the runtime or dashboard include:
 
-## Current storage model
+- `projects`
+- `sessions`
+- `spans`
+- `events`
+- `diagnosis_reports`
+- `project_files`
+- `metric_points`
+- `metric_rollups_minute`
+- `metric_rollups_hour`
+- `session_kpis`
+- `agent_kpis`
+- `model_kpis`
+- `detector_hits`
 
-Tables actively used by runtime or API:
+## Local-first assumptions
 
-- `projects`: onboarded or package-registered projects
-- `sessions`: session lifecycle and coarse aggregates
-- `spans`: raw span records
-- `events`: raw event records
-- `diagnosis_reports`: detector output snapshots
-- `project_files`: scanned file index for onboarding
+- SQLite is the default durable store
+- the default database lives under `.agentbi/`
+- the API serves `frontend/dist` when that build exists
+- the API still runs without the SPA build and returns a helpful root message
 
-Current limitation:
+## Current alpha caveats
 
-- KPI and analytics endpoints still compute from raw session/span reads
-- metrics rollup tables from the roadmap do not exist yet
-
-## Frontend status
-
-Active product UI path:
-
-- `frontend/` is the primary dashboard codebase
-
-Legacy path:
-
-- `agent_bi/dashboard_old/` is retained only as historical fallback/reference and should not receive new feature work
-
-## Non-negotiable product principles
-
-- Local-first SQLite remains the default mode
-- OTel is the internal backbone, not a requirement for local users
-- Onboarding and connector generation remain a core differentiator
-- Manual decorators are additive, not the primary setup path
+- some analytics still mix raw and aggregate reads
+- onboarding quality is still best-effort on unusual codebases
+- cross-process trace propagation is still limited

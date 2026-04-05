@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
+from pathlib import Path
 from typing import Any, Optional
 
 from sqlalchemy import text
@@ -291,6 +292,9 @@ def get_engine():
         from agent_bi.core.config import Config
         connect_args = {}
         if Config.DATABASE_URL.startswith("sqlite"):
+            db_path = Config.DATABASE_URL.replace("sqlite:///", "", 1)
+            if db_path:
+                Path(db_path).parent.mkdir(parents=True, exist_ok=True)
             connect_args["check_same_thread"] = False
         _engine = create_engine(
             Config.DATABASE_URL,
@@ -318,6 +322,41 @@ def get_session() -> DBSession:
     """Create a new database session."""
     create_tables()
     return DBSession(get_engine())
+
+
+def reset_local_data(*, include_projects: bool = True) -> dict[str, int]:
+    """Delete local runtime data while keeping the schema intact."""
+    engine = get_engine()
+    table_names = [
+        "detector_hits",
+        "diagnosis_reports",
+        "metric_rollups_hour",
+        "metric_rollups_minute",
+        "metric_points",
+        "model_kpis",
+        "agent_kpis",
+        "session_kpis",
+        "project_files",
+        "events",
+        "spans",
+        "sessions",
+    ]
+    if include_projects:
+        table_names.append("projects")
+
+    deleted_counts: dict[str, int] = {}
+    with engine.begin() as connection:
+        if str(engine.url).startswith("sqlite"):
+            connection.execute(text("PRAGMA foreign_keys=OFF;"))
+        for table_name in table_names:
+            result = connection.execute(text(f"DELETE FROM {table_name};"))
+            deleted_counts[table_name] = int(result.rowcount or 0)
+        if str(engine.url).startswith("sqlite"):
+            connection.execute(text("PRAGMA foreign_keys=ON;"))
+    if str(engine.url).startswith("sqlite"):
+        with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as connection:
+            connection.execute(text("VACUUM;"))
+    return deleted_counts
 
 
 def _reset_engine_for_tests():

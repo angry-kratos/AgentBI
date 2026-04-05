@@ -6,6 +6,7 @@ agents, tools, and communication patterns without executing the user's code.
 """
 
 import json
+import logging
 import re
 import requests
 from typing import Optional
@@ -13,6 +14,8 @@ from typing import Optional
 from agent_bi.core.config import Config
 from agent_bi.core.models import ScanResult, ProjectAnalysis, AgentInfo
 from agent_bi.core.enums import FrameworkType, LLMProvider
+
+logger = logging.getLogger(__name__)
 
 
 def _framework_heuristic(imports: set[str], files: list) -> tuple[str, str, float]:
@@ -177,7 +180,7 @@ def _query_ollama(prompt: str, json_format: bool = True) -> str:
         data = resp.json()
         return data["choices"][0]["message"]["content"]
     except Exception as e:
-        print(f"[Analyzer] LLM query failed: {e}")
+        logger.warning("LLM query failed during onboarding analysis: %s", e)
         return "{}"
 
 
@@ -295,7 +298,7 @@ Use this EXACT schema:
         )
         
     except json.JSONDecodeError:
-        print("[Analyzer] Error decoding JSON from LLM.")
+        logger.info("LLM response was not valid JSON; falling back to heuristic onboarding analysis.")
         heuristic.raw_llm_response = raw_response
         heuristic.summary = heuristic.summary + " LLM refinement failed; using heuristic analysis."
         return heuristic

@@ -1,45 +1,57 @@
-"""
-AgentBI Telemetry — The Interceptor (Step 2.2)
+"""Auto-instrumentation entrypoint for supported provider SDKs."""
 
-Entrypoint for auto-instrumenting the environment. Patches known LLM providers.
-"""
+from __future__ import annotations
 
+import importlib.util
+import logging
 import sys
 
-def auto_instrument():
-    """
-    Detects installed LLM provider libraries and applies monkey-patches
-    to trace requests, responses, tokens, and latency automatically.
-    """
-    patched = []
+logger = logging.getLogger(__name__)
 
-    # Check for OpenAI (also covers Ollama Python usage)
+
+def auto_instrument() -> list[str]:
+    """Patch supported SDKs and return the provider keys that were activated."""
+    patched: list[str] = []
+
     if "openai" in sys.modules or _is_installed("openai"):
         try:
             from agent_bi.telemetry.providers.openai_provider import patch_openai
-            patch_openai()
-            patched.append("openai")
-        except Exception as e:
-            print(f"[AgentBI] Failed to patch OpenAI: {e}")
 
-    # Check for Anthropic
+            patch_openai()
+            patched.append("openai-compatible")
+        except Exception as exc:
+            logger.warning("Failed to patch OpenAI-compatible SDKs: %s", exc)
+
+    if "litellm" in sys.modules or _is_installed("litellm"):
+        try:
+            from agent_bi.telemetry.providers.litellm_provider import patch_litellm
+
+            patch_litellm()
+            patched.append("litellm")
+        except Exception as exc:
+            logger.warning("Failed to patch LiteLLM SDKs: %s", exc)
+
     if "anthropic" in sys.modules or _is_installed("anthropic"):
         try:
             from agent_bi.telemetry.providers.anthropic_provider import patch_anthropic
+
             patch_anthropic()
             patched.append("anthropic")
-        except Exception as e:
-            pass # Silently proceed if missing
+        except Exception as exc:
+            logger.warning("Failed to patch Anthropic SDKs: %s", exc)
 
-    if not patched:
-        print("[AgentBI] Warning: No known LLM providers detected for auto-instrumentation.")
+    if patched:
+        logger.info("Auto-instrumented providers: %s", ", ".join(patched))
     else:
-        print(f"[AgentBI] Auto-instrumented providers: {', '.join(patched)}")
+        logger.info(
+            "No supported provider SDKs detected. Use manual decorators or import a supported SDK before init()."
+        )
+
+    return patched
 
 
 def _is_installed(module_name: str) -> bool:
     try:
-        import importlib.util
         return importlib.util.find_spec(module_name) is not None
     except Exception:
         return False
