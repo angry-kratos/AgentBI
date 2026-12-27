@@ -11,6 +11,7 @@ from typing import Any, Optional
 from agent_bi.core.config import Config
 from agent_bi.core.enums import EventType, SpanType
 from agent_bi.core.models import EventData, SpanData
+from agent_bi.telemetry.core.context import current_span_id
 from agent_bi.telemetry.core.tracer import record_span_snapshot
 
 
@@ -82,7 +83,13 @@ def create_span(
     completion_tokens: Optional[int] = None,
     cost_usd: Optional[float] = None,
 ) -> SpanData:
-    """Create a structured span record."""
+    """Create a structured span record.
+
+    Without an explicit parent, the span belongs to the decorated function that is
+    running now. This is how provider calls end up under their agent or workflow.
+    """
+    if parent_span_id is None:
+        parent_span_id = current_span_id.get()
     total_tokens = None
     if prompt_tokens is not None or completion_tokens is not None:
         total_tokens = (prompt_tokens or 0) + (completion_tokens or 0)
@@ -114,8 +121,8 @@ def create_span(
         project_id=Config.project_id(),
         parent_span_id=parent_span_id,
         span_type=span_type.value,
-        start_time=datetime.fromtimestamp(start_time),
-        end_time=datetime.fromtimestamp(end_time),
+        start_time=datetime.utcfromtimestamp(start_time),
+        end_time=datetime.utcfromtimestamp(end_time),
         duration_ms=duration_ms,
         attributes=attrs,
         prompt_tokens=prompt_tokens,

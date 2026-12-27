@@ -98,6 +98,7 @@ def patch_openai():
                     model=model,
                     prompt_text=prompt_text,
                     prompt_preview=prompt_preview,
+                    start_time=start_time,
                 )
             end_time = time.time()
             
@@ -262,6 +263,7 @@ def patch_openai():
                     model=model,
                     prompt_text=prompt_text,
                     prompt_preview=prompt_preview,
+                    start_time=start_time,
                 )
             end_time = time.time()
             response_text = str(result.choices[0].message.content) if hasattr(result, "choices") and result.choices else ""

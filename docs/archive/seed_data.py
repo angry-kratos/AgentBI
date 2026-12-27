@@ -184,7 +184,7 @@ def seed_project():
         record = ProjectRecord(
             project_id="demo-project",
             name="Sample Multi-Agent System",
-            path="c:\\Users\\Akarsh Jha\\Desktop\\xe\\ai_dash\\sample_agents_project",
+            path="sample_agents_project",
             framework="custom",
             llm_provider="openai",
             agents_json=json.dumps([

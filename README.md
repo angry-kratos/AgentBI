@@ -1,196 +1,127 @@
 # AgentBI
 
-![Python](https://img.shields.io/badge/python-3.9%2B-blue)
+[![CI](https://github.com/angry-kratos/AgentBI/actions/workflows/ci.yml/badge.svg)](https://github.com/angry-kratos/AgentBI/actions/workflows/ci.yml)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-AgentBI is a local-first alpha for observability and BI for AI agent systems.
+AgentBI records what an AI agent program does and keeps the record on your machine. It stores
+workflows, agent steps, tool calls and model calls as a tree of spans in SQLite, and serves them
+through a FastAPI API and a React dashboard.
 
-It is built around one simple idea: you should be able to instrument an agent app, keep the data on your machine, and inspect sessions, TTFT, KPIs, diagnostics, and drilldowns without needing a hosted platform.
+The problem it solves: seeing which step of an agent was slow, failed or cost the most, without
+sending prompts to a hosted service.
 
-## What AgentBI Is Best At
-
-- low-friction runtime setup with `agentbi.init(...)` or `agentbi run -- ...`
-- local SQLite-backed telemetry by default
-- manual tracing for orchestrators, agents, tools, and workflows
-- session drilldown, analytics, diagnostics, and KPI views in a local dashboard
-- onboarding existing repos when you want a generated connector as a starting point
-
-## Alpha Status
-
-AgentBI is an open-source alpha. It is strong enough for local experimentation, internal evaluation, demos, and early real-system integrations.
-
-### Supported now
-
-- `agentbi.init(...)`
-- `agentbi.run -- ...`
-- manual decorators: `agent`, `workflow`, `task`, `operation`, `tool`, `trace`
-- OpenAI-compatible auto-instrumentation
-- Anthropic auto-instrumentation
-- SQLite-first local persistence
-- FastAPI APIs for sessions, spans, events, analytics, diagnostics, and onboarding
-- React dashboard served from the local API when `frontend/dist` exists
-
-### Best-effort or partial
-
-- onboarding and generated connectors on complex repos
-- Ollama through OpenAI-compatible paths
-- framework-heavy multi-agent systems without a few manual decorators
-- end-to-end trace propagation across multiple processes or services
-
-### Not the promise of this alpha
-
-- enterprise-ready production guarantees
-- hosted SaaS workflows
-- broad provider coverage across every framework and SDK
-- multi-tenant auth, billing, or enterprise controls
+Status: alpha, for one person on one machine.
 
 ## Quickstart
 
-### 1. Install
+Python 3.10 or newer (tested on 3.11). No model or API key is needed.
 
 ```bash
-pip install -e .[dev]
-```
-
-### 2. Start the local UI/API
-
-```bash
+git clone https://github.com/angry-kratos/AgentBI.git
+cd AgentBI
+pip install -e ".[dev]" -c constraints.txt
+python examples/quickstart.py
 agentbi ui
 ```
 
-### 3. Instrument code
+Then open <http://127.0.0.1:8000/v1/sessions>. Shortened output from a run on 27 December 2026:
+
+```json
+{"sessions": [{"project_id": "quickstart", "status": "completed", "span_count": 3,
+               "primary_agent": "SupportAgent",
+               "start_time": "2026-12-27 17:31:20.977115",
+               "end_time": "2026-12-27 17:31:21.028165"}]}
+```
+
+For the dashboard at <http://127.0.0.1:8000>, build it once and restart `agentbi ui`
+(Node 20.19+ or 22.12+):
+
+```bash
+cd frontend
+npm ci
+npm run build
+```
+
+## Use it in your own code
 
 ```python
 import agentbi
 
-agentbi.init(project_name="my-agent-system", register=False, auto_instrument=True)
+agentbi.init(project_name="my-agent-system", register=False)
+
+@agentbi.tool(name="lookup")
+def lookup(customer): ...
+
+@agentbi.agent(name="SupportAgent")
+def answer(question): ...
 
 @agentbi.workflow(name="SupportWorkflow")
-def run():
-    return "ok"
+def run(question): ...
 
 try:
-    run()
+    run("...")
 finally:
     agentbi.shutdown()
 ```
 
-### 4. Or run an existing Python entrypoint
+`init` also patches the OpenAI client (sync, async, streaming), the synchronous Anthropic client and
+LiteLLM when they are installed. Their calls are recorded under the function that made them, with
+tokens, an estimated cost and, for streams, the time to first token.
 
-```bash
-agentbi run -- python main.py
+To run a program without editing it: `agentbi run -- python main.py`.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[Your agent code] -->|decorators| C
+    A -->|patched OpenAI, Anthropic, LiteLLM clients| C
+    C[Collector: queue and background thread] --> E[SQLite exporter]
+    C -.->|optional| H[HTTP exporter]
+    E --> D[(.agentbi/agentbi.db)]
+    H --> F
+    D --> F[FastAPI: sessions, spans, KPIs, diagnostics]
+    F --> R[React dashboard]
 ```
 
-### 5. Build the dashboard when needed
+- A context variable holds the current span, so nested and async calls find their parent.
+- Your code only puts records in a bounded queue. A background thread writes them every 2 seconds.
+  If the queue is full, records are dropped with a warning. If a write keeps failing, the batch goes
+  to `.agentbi/dead_letters.jsonl`.
+- Rule-based detectors look for loops of tool calls, growing prompts, slow first tokens and similar
+  patterns. They are heuristics; how often they are right has not been measured.
+
+More detail: [docs/CONSTITUTION.md](docs/CONSTITUTION.md) and
+[agent_bi/api/ARCHITECTURE.md](agent_bi/api/ARCHITECTURE.md).
+
+## Limits
+
+- **No login.** The API serves stored prompts to anyone who can reach the port. `agentbi ui` listens
+  on 127.0.0.1 only; do not expose it.
+- **Prompts are stored in plain text**, cut to 2,000 characters.
+- **One process.** Spans are not linked across processes or services.
+- **Tokens and cost per agent stay at zero** when an agent only calls a model through a client:
+  the numbers are on the model-call span and are not added up to its agent yet.
+- **Cost is an estimate** from a price table in `agent_bi/telemetry/counter.py`. Unknown models count
+  as free. Streams without a usage field get a token estimate.
+- **Every write recomputes the KPIs from all spans of the project**, so writes slow down as a project
+  grows. Where this starts to hurt has not been measured.
+- The async Anthropic client, Anthropic `create(stream=True)` and LiteLLM streams are not recorded
+  correctly yet.
+- The data folder sits next to the source checkout. Set `DATABASE_URL` to move it.
+- The connector generator (`agentbi onboard`) is experimental.
+
+## Tests
 
 ```bash
-cd frontend
-npm install
-npm run build
-```
-
-Recommended Node.js version for the current Vite toolchain: `20.19+` or `22.12+`.
-
-## The Three Integration Modes
-
-### 1. Runtime-first
-
-Use this first.
-
-- `agentbi.init(...)`
-- `agentbi run -- python ...`
-
-This is the fastest path to value and the default story for the project.
-
-### 2. High-fidelity manual instrumentation
-
-Use decorators when you want meaningful business and orchestration boundaries:
-
-- `@agentbi.agent`
-- `@agentbi.workflow`
-- `@agentbi.task`
-- `@agentbi.operation`
-- `@agentbi.tool`
-- `@agentbi.trace`
-
-### 3. Advanced onboarding
-
-Use onboarding when you want AgentBI to scan a codebase and generate a connector:
-
-```bash
-agentbi onboard --path path/to/project
-```
-
-This is powerful, but it is not the recommended first step for new users.
-
-## Public Commands
-
-```bash
-agentbi --help
-agentbi ui --help
-agentbi run --help
-agentbi onboard --help
-agentbi reset-local-data --include-projects -y
-agentbi verify-release
+pytest
+agentbi verify-release --skip-frontend
 agentbi benchmark --sessions 250 --spans-per-session 8
-pytest -q
 ```
 
-## Local-First Defaults
+The OpenAI tests use the real client against a small local server. The Anthropic tests use fakes.
+CI runs the tests, the release check and the frontend build.
 
-- telemetry is stored in `.agentbi/agentbi.db` by default
-- dead-letter payloads live under `.agentbi/`
-- the FastAPI app serves the built SPA from `frontend/dist`
-- no cloud account is required for the happy path
-- local data can be wiped with `agentbi reset-local-data`
+## Licence
 
-## Supported Matrix
-
-### Auto-instrumented paths
-
-- OpenAI-compatible SDKs: supported
-- Anthropic SDKs: supported
-
-### Manual instrumentation paths
-
-- orchestrators and workflows: supported
-- custom tool boundaries: supported
-- multi-agent systems with manual decorators: supported
-
-### Advanced onboarding paths
-
-- codebase scan: supported
-- generated connectors: alpha / best-effort
-
-## Real Systems
-
-See [docs/REAL_SYSTEMS.md](docs/REAL_SYSTEMS.md) for the practical guidance on using AgentBI with real apps and multi-agent systems.
-
-## Validation for Shipping
-
-The current alpha release gate is:
-
-- `pytest -q`
-- `agentbi verify-release`
-- `npm run build` in `frontend`
-
-## Repo Map
-
-- `agentbi/`: public runtime facade
-- `agent_bi/runtime.py`: canonical runtime
-- `agent_bi/cli.py`: runtime-first CLI
-- `agent_bi/telemetry/`: instrumentation and exporters
-- `agent_bi/api/`: FastAPI backend
-- `frontend/`: active dashboard
-- `docs/archive/`: historical planning docs kept for context only
-
-## Docs
-
-- [CONSTITUTION.md](CONSTITUTION.md)
-- [MIGRATION_GUIDE.md](MIGRATION_GUIDE.md)
-- [ROADMAP.md](ROADMAP.md)
-- [DEMO.md](DEMO.md)
-- [docs/REAL_SYSTEMS.md](docs/REAL_SYSTEMS.md)
-- [agent_bi/api/ARCHITECTURE.md](agent_bi/api/ARCHITECTURE.md)
-- [frontend/README.md](frontend/README.md)
-- [frontend/API_SURFACE.md](frontend/API_SURFACE.md)
+MIT

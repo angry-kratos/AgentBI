@@ -80,7 +80,7 @@ export default function Onboard() {
               className="input-shell font-mono"
               value={projectPath}
               onChange={(event) => setProjectPath(event.target.value)}
-              placeholder="C:\Users\Akarsh Jha\Desktop\my_agent_system"
+              placeholder="C:\path\to\my_agent_system"
             />
           </label>
 

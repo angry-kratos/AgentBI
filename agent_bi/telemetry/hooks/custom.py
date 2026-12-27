@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import contextvars
 import functools
 import inspect
 import time
@@ -11,6 +10,7 @@ from typing import Any, Optional
 
 from agent_bi.core.enums import EventType, SpanType
 from agent_bi.telemetry.collector import get_collector
+from agent_bi.telemetry.core.context import current_span_id as _current_span_id
 from agent_bi.telemetry.core.semconv import (
     normalize_agent_attributes,
     normalize_operation_attributes,
@@ -19,11 +19,6 @@ from agent_bi.telemetry.core.semconv import (
     normalize_workflow_attributes,
 )
 from agent_bi.telemetry.events import create_span, create_structured_event
-
-_current_span_id: contextvars.ContextVar[str | None] = contextvars.ContextVar(
-    "agentbi_current_span_id",
-    default=None,
-)
 
 _EVENT_TYPE_MAP: dict[str, tuple[EventType, EventType]] = {
     "agent": (EventType.AGENT_START, EventType.AGENT_END),

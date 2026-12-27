@@ -8,8 +8,8 @@ This document captures a serious local end-to-end integration test of AgentBI ag
 
 ## Repos
 
-- AgentBI: `C:\Users\Akarsh Jha\Desktop\xe\ai_dash\agent_bi_platform`
-- Banking system: `C:\Users\Akarsh Jha\Desktop\xe\ai_dash\multi-agent-banking-system`
+- AgentBI: this repository
+- Banking system: a local checkout of `multi-agent-banking-system`
 
 ## Goal
 

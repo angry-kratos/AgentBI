@@ -284,6 +284,9 @@ Use this EXACT schema:
                 role=ag.get("role"),
                 file_path=ag.get("file_path", ""),
             ))
+        if "agents" not in data:
+            # No usable reply (for example no model server): keep what the heuristics found.
+            agents = heuristic.agents
             
         return ProjectAnalysis(
             framework=data.get("framework", heuristic.framework),

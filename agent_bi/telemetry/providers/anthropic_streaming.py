@@ -5,6 +5,7 @@ from typing import Any
 
 from agent_bi.core.enums import EventType, SpanType
 from agent_bi.core.models import MetricData
+from agent_bi.telemetry.core.context import current_span_id
 from agent_bi.telemetry.core.meter import get_core_metrics
 from agent_bi.telemetry.core.semconv import (
     MetricNames,
@@ -81,6 +82,7 @@ class AnthropicStreamManagerWrapper:
         self._prompt_text = prompt_text
         self._prompt_preview = prompt_preview
         self._start_time = time.time()
+        self._parent_span_id = current_span_id.get()
         self._first_token_time: float | None = None
         self._chunk_count = 0
         self._content_parts: list[str] = []
@@ -130,6 +132,7 @@ class AnthropicStreamManagerWrapper:
             span_type=SpanType.LLM_CALL,
             start_time=self._start_time,
             end_time=end_time,
+            parent_span_id=self._parent_span_id,
             attributes={
                 "prompt_preview": self._prompt_preview,
                 **normalize_request_attributes(provider="anthropic", model=self._model, stream=True),

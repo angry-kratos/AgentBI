@@ -16,10 +16,13 @@ jobs:
       - name: Install backend dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -e .[dev]
+          pip install -e ".[dev]" -c constraints.txt
       - name: Run backend tests
         run: |
           python -m pytest -q
+      - name: Run the README quickstart
+        run: |
+          python examples/quickstart.py
       - name: Run release verification
         run: |
           agentbi verify-release --skip-frontend

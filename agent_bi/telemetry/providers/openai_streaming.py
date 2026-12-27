@@ -5,6 +5,7 @@ from typing import Any
 
 from agent_bi.core.enums import EventType, SpanType
 from agent_bi.core.models import MetricData
+from agent_bi.telemetry.core.context import current_span_id
 from agent_bi.telemetry.core.meter import get_core_metrics
 from agent_bi.telemetry.core.semconv import (
     MetricNames,
@@ -84,14 +85,28 @@ def _record_latency_metrics(collector, *, provider: str, model: str, ttft_ms: fl
 
 
 class OpenAIStreamWrapper:
-    def __init__(self, stream: Any, *, collector, provider: str, model: str, prompt_text: str, prompt_preview: str):
+    def __init__(
+        self,
+        stream: Any,
+        *,
+        collector,
+        provider: str,
+        model: str,
+        prompt_text: str,
+        prompt_preview: str,
+        start_time: float | None = None,
+    ):
+        self._source = stream
         self._stream = iter(stream)
         self._collector = collector
         self._provider = provider
         self._model = model
         self._prompt_text = prompt_text
         self._prompt_preview = prompt_preview
-        self._start_time = time.time()
+        # The request was sent before the stream object existed. Counting from here
+        # would leave the server's queueing and prefill out of time to first token.
+        self._start_time = time.time() if start_time is None else start_time
+        self._parent_span_id = current_span_id.get()
         self._first_token_time: float | None = None
         self._usage = None
         self._chunk_count = 0
@@ -101,6 +116,25 @@ class OpenAIStreamWrapper:
 
     def __iter__(self):
         return self
+
+    def __getattr__(self, name: str):
+        # Anything AgentBI does not wrap (response, headers, ...) comes from the SDK stream.
+        if name.startswith("_"):
+            raise AttributeError(name)
+        return getattr(self._source, name)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, traceback) -> None:
+        self.close(error=exc_type is not None)
+
+    def close(self, error: bool = False) -> None:
+        """Close the SDK stream and record the call, even if it was not read to the end."""
+        self._finalize(error=error)
+        close = getattr(self._source, "close", None)
+        if close is not None:
+            close()
 
     def __next__(self):
         try:
@@ -181,6 +215,7 @@ class OpenAIStreamWrapper:
             span_type=SpanType.LLM_CALL,
             start_time=self._start_time,
             end_time=end_time,
+            parent_span_id=self._parent_span_id,
             attributes={
                 "function": "chat.completions.create",
                 "prompt_preview": self._prompt_preview,
@@ -248,7 +283,17 @@ class OpenAIStreamWrapper:
 
 
 class OpenAIAsyncStreamWrapper:
-    def __init__(self, stream: Any, *, collector, provider: str, model: str, prompt_text: str, prompt_preview: str):
+    def __init__(
+        self,
+        stream: Any,
+        *,
+        collector,
+        provider: str,
+        model: str,
+        prompt_text: str,
+        prompt_preview: str,
+        start_time: float | None = None,
+    ):
         self._stream = stream
         self._delegate = OpenAIStreamWrapper(
             stream=[],
@@ -257,10 +302,28 @@ class OpenAIAsyncStreamWrapper:
             model=model,
             prompt_text=prompt_text,
             prompt_preview=prompt_preview,
+            start_time=start_time,
         )
 
     def __aiter__(self):
         return self
+
+    def __getattr__(self, name: str):
+        if name.startswith("_"):
+            raise AttributeError(name)
+        return getattr(self._stream, name)
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, exc_type, exc, traceback) -> None:
+        await self.close(error=exc_type is not None)
+
+    async def close(self, error: bool = False) -> None:
+        self._delegate._finalize(error=error)
+        close = getattr(self._stream, "close", None)
+        if close is not None:
+            await close()
 
     async def __anext__(self):
         try:

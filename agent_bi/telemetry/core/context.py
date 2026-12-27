@@ -8,6 +8,12 @@ _runtime_context: contextvars.ContextVar[dict[str, Any]] = contextvars.ContextVa
     default={},
 )
 
+# The span of the decorated function that is running now, if any.
+current_span_id: contextvars.ContextVar[str | None] = contextvars.ContextVar(
+    "agentbi_current_span_id",
+    default=None,
+)
+
 
 def set_runtime_context(**values: Any) -> dict[str, Any]:
     current = dict(_runtime_context.get())

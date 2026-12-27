@@ -32,9 +32,11 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# The API has no login and returns stored prompts, so only pages served from this
+# machine (such as the Vite dev server) may call it from a browser.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?",
     allow_methods=["*"],
     allow_headers=["*"],
 )
