@@ -39,15 +39,13 @@ def count_tokens(text: str, model: str = "gpt-4o") -> int:
     if not text:
         return 0
     try:
-        # Tiktoken mapping
-        encoding_name = tiktoken.encoding_name_for_model(model)
-        encoding = tiktoken.get_encoding(encoding_name)
-    except KeyError:
-        # Fallback to cl100k_base (used by gpt-4/gpt-3.5)
-        encoding = tiktoken.get_encoding("cl100k_base")
-        
-    try:
-        return len(encoding.encode(text))
+        try:
+            encoding_name = tiktoken.encoding_name_for_model(model)
+        except KeyError:
+            # Fallback to cl100k_base (used by gpt-4/gpt-3.5)
+            encoding_name = "cl100k_base"
+        # The first call for an encoding downloads it, so this can fail offline.
+        return len(tiktoken.get_encoding(encoding_name).encode(text))
     except Exception:
         # Ultimate fallback heuristic: ~4 chars per token
         return len(text) // 4
