@@ -20,6 +20,9 @@ class TelemetryCollector:
     
     _instance = None
     _lock = threading.Lock()
+    # The worker and shutdown() both export. Taking turns keeps them from inserting the
+    # same session twice and lets shutdown() wait for a batch that is being written.
+    _export_lock = threading.RLock()
     
     def __new__(cls, *args, **kwargs):
         with cls._lock:
@@ -134,8 +137,9 @@ class TelemetryCollector:
         if not spans and not events and not metrics:
             return
 
-        for exporter in self.exporters:
-            self._export_with_resilience(exporter, spans, events, metrics)
+        with self._export_lock:
+            for exporter in self.exporters:
+                self._export_with_resilience(exporter, spans, events, metrics)
         self._span_count += len(spans)
 
     def _export_with_resilience(self, exporter, spans, events, metrics):
@@ -229,11 +233,12 @@ class TelemetryCollector:
         self._flush_batch(spans, events, metrics)
         
         if force:
-            for exporter in self.exporters:
-                try:
-                    exporter.end_session(session_id=self.session_id, project_id=self.project_id)
-                except Exception as exc:
-                    logger.exception("Session end export failed for %s: %s", type(exporter).__name__, exc)
+            with self._export_lock:
+                for exporter in self.exporters:
+                    try:
+                        exporter.end_session(session_id=self.session_id, project_id=self.project_id)
+                    except Exception as exc:
+                        logger.exception("Session end export failed for %s: %s", type(exporter).__name__, exc)
 
     def shutdown(self):
         """Stop the worker thread gracefully."""
