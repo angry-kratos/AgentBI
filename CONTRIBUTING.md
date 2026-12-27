@@ -69,5 +69,5 @@ Please keep pull requests focused and include:
 
 - Prefer the public `agentbi` facade over internal imports in examples and docs.
 - Keep AgentBI local-first by default.
-- Treat `CONSTITUTION.md` as the internal architecture memory file.
+- Treat `docs/CONSTITUTION.md` as the internal architecture memory file.
 - Mark alpha or experimental behavior honestly instead of overclaiming readiness.

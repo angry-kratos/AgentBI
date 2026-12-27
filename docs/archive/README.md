@@ -11,6 +11,6 @@ Read these only when you need background on how AgentBI evolved:
 New implementation work should follow:
 
 - `README.md`
-- `CONSTITUTION.md`
+- `docs/CONSTITUTION.md`
 - `ROADMAP.md`
 - current runtime, API, and frontend code
