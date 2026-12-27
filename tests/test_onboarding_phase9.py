@@ -37,7 +37,9 @@ def test_scanner_emits_hashes_roles_and_incremental_change_flags(tmp_path):
     assert second.unchanged_files == 1
 
 
-def test_analyzer_heuristics_infer_framework_provider_and_topology(tmp_path):
+def test_analyzer_heuristics_infer_framework_provider_and_topology(tmp_path, monkeypatch):
+    # No model server: the query returns an empty object and the heuristics must stand.
+    monkeypatch.setattr("agent_bi.onboard.analyzer._query_ollama", lambda *args, **kwargs: "{}")
     project = tmp_path / "crew_project"
     project.mkdir()
     (project / "main.py").write_text(
