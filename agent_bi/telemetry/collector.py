@@ -264,4 +264,7 @@ def _reset_collector_state_for_tests() -> None:
                 instance.thread.join(timeout=1.0)
         except Exception:
             logger.exception("Failed to reset telemetry collector state.")
+        # Without this the exit handler writes one more session, into whatever
+        # database is configured by then.
+        atexit.unregister(instance.shutdown)
     TelemetryCollector._instance = None
