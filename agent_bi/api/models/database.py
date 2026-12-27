@@ -7,8 +7,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
 
-from sqlalchemy import text
+from sqlalchemy import DateTime, text
 from sqlmodel import Field, SQLModel, Column, TEXT, create_engine, Session as DBSession
+
+# Timestamps are naive UTC throughout the app. Recent sqlmodel releases map a plain
+# `datetime` field to a column that rejects naive values, so each column says DateTime.
 
 
 # ──────────────────────────────────────────────
@@ -30,8 +33,8 @@ class ProjectRecord(SQLModel, table=True):
     communication_pattern: Optional[str] = None
     connector_path: Optional[str] = None
     analysis_summary: str = Field(default="", sa_column=Column(TEXT))
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    last_scanned_at: Optional[datetime] = None
+    created_at: datetime = Field(default_factory=datetime.utcnow, sa_type=DateTime)
+    last_scanned_at: Optional[datetime] = Field(default=None, sa_type=DateTime)
 
     # ── Helpers ──
     @property
@@ -62,8 +65,8 @@ class SessionRecord(SQLModel, table=True):
     session_id: str = Field(index=True, unique=True)
     project_id: str = Field(index=True)
     organization_id: str = "default"
-    start_time: Optional[datetime] = None
-    end_time: Optional[datetime] = None
+    start_time: Optional[datetime] = Field(default=None, sa_type=DateTime)
+    end_time: Optional[datetime] = Field(default=None, sa_type=DateTime)
     status: str = "running"
     tags: str = Field(default="[]", sa_column=Column(TEXT))   # JSON list
     health_score: Optional[float] = None
@@ -94,8 +97,8 @@ class SpanRecord(SQLModel, table=True):
     project_id: Optional[str] = Field(default=None, index=True)
     parent_span_id: Optional[str] = None
     span_type: str
-    start_time: Optional[datetime] = None
-    end_time: Optional[datetime] = None
+    start_time: Optional[datetime] = Field(default=None, sa_type=DateTime)
+    end_time: Optional[datetime] = Field(default=None, sa_type=DateTime)
     duration_ms: Optional[float] = None
     attributes: str = Field(default="{}", sa_column=Column(TEXT))
     prompt_tokens: Optional[int] = None
@@ -124,7 +127,7 @@ class EventRecord(SQLModel, table=True):
     span_id: Optional[str] = Field(default=None, index=True)
     session_id: str = Field(index=True)
     event_type: str
-    timestamp: Optional[datetime] = None
+    timestamp: Optional[datetime] = Field(default=None, sa_type=DateTime)
     data: str = Field(default="{}", sa_column=Column(TEXT))
 
 
@@ -137,7 +140,7 @@ class DiagnosisReportRecord(SQLModel, table=True):
 
     id: Optional[int] = Field(default=None, primary_key=True)
     session_id: str = Field(index=True)
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=datetime.utcnow, sa_type=DateTime)
     findings: str = Field(default="[]", sa_column=Column(TEXT))   # JSON
     health_score: float = 100.0
 
@@ -153,7 +156,7 @@ class MetricPointRecord(SQLModel, table=True):
     metric_type: str = "counter"
     unit: str = "1"
     value: float = 0.0
-    timestamp: datetime = Field(default_factory=datetime.utcnow, index=True)
+    timestamp: datetime = Field(default_factory=datetime.utcnow, index=True, sa_type=DateTime)
     attributes_json: str = Field(default="{}", sa_column=Column(TEXT))
 
     @property
@@ -165,7 +168,7 @@ class MetricRollupMinuteRecord(SQLModel, table=True):
     __tablename__ = "metric_rollups_minute"
 
     id: Optional[int] = Field(default=None, primary_key=True)
-    bucket_start: datetime = Field(index=True)
+    bucket_start: datetime = Field(index=True, sa_type=DateTime)
     project_id: Optional[str] = Field(default=None, index=True)
     session_id: Optional[str] = Field(default=None, index=True)
     metric_name: str = Field(index=True)
@@ -184,7 +187,7 @@ class MetricRollupHourRecord(SQLModel, table=True):
     __tablename__ = "metric_rollups_hour"
 
     id: Optional[int] = Field(default=None, primary_key=True)
-    bucket_start: datetime = Field(index=True)
+    bucket_start: datetime = Field(index=True, sa_type=DateTime)
     project_id: Optional[str] = Field(default=None, index=True)
     session_id: Optional[str] = Field(default=None, index=True)
     metric_name: str = Field(index=True)
@@ -215,7 +218,7 @@ class SessionKPIRecord(SQLModel, table=True):
     avg_ttft_ms: Optional[float] = None
     avg_generation_ms: Optional[float] = None
     session_duration_ms: Optional[float] = None
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow, sa_type=DateTime)
 
 
 class AgentKPIRecord(SQLModel, table=True):
@@ -229,7 +232,7 @@ class AgentKPIRecord(SQLModel, table=True):
     total_cost: float = 0.0
     avg_latency_ms: Optional[float] = None
     avg_ttft_ms: Optional[float] = None
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow, sa_type=DateTime)
 
 
 class ModelKPIRecord(SQLModel, table=True):
@@ -244,7 +247,7 @@ class ModelKPIRecord(SQLModel, table=True):
     total_cost: float = 0.0
     avg_ttft_ms: Optional[float] = None
     avg_generation_ms: Optional[float] = None
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow, sa_type=DateTime)
 
 
 class DetectorHitRecord(SQLModel, table=True):
@@ -257,7 +260,7 @@ class DetectorHitRecord(SQLModel, table=True):
     severity: str = Field(index=True, default="INFO")
     confidence: Optional[float] = None
     description: str = Field(default="", sa_column=Column(TEXT))
-    created_at: datetime = Field(default_factory=datetime.utcnow, index=True)
+    created_at: datetime = Field(default_factory=datetime.utcnow, index=True, sa_type=DateTime)
 
 
 # ──────────────────────────────────────────────
