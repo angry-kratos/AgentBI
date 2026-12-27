@@ -75,6 +75,15 @@ class SessionRecord(SQLModel, table=True):
     total_cost: float = 0.0
     span_count: int = 0
 
+    def include_span(self, start_time: Optional[datetime], end_time: Optional[datetime]) -> None:
+        """Widen the session so that it covers this span."""
+        first = start_time or end_time
+        last = end_time or start_time
+        if first and (self.start_time is None or first < self.start_time):
+            self.start_time = first
+        if last and (self.end_time is None or last > self.end_time):
+            self.end_time = last
+
     @property
     def tags_list(self) -> list[str]:
         return json.loads(self.tags) if self.tags else []

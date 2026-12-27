@@ -35,7 +35,6 @@ class LocalSQLiteExporter:
                 db.add(session)
 
             inserted_spans = 0
-            latest_end = session.end_time
             effective_metrics = list(metrics)
 
             for span in spans:
@@ -60,7 +59,7 @@ class LocalSQLiteExporter:
                 )
                 db.add(record)
                 inserted_spans += 1
-                latest_end = span.end_time or span.start_time or latest_end
+                session.include_span(span.start_time, span.end_time)
                 effective_metrics.extend(derive_metrics_from_span(span))
 
             for event in events:
@@ -82,8 +81,6 @@ class LocalSQLiteExporter:
             session.span_count = (session.span_count or 0) + inserted_spans
             session.total_tokens = (session.total_tokens or 0) + sum(span.total_tokens or 0 for span in spans)
             session.total_cost = (session.total_cost or 0.0) + sum(span.cost_usd or 0.0 for span in spans)
-            if latest_end:
-                session.end_time = latest_end
             session.status = "running"
 
             db.add(session)

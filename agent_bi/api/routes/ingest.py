@@ -31,7 +31,6 @@ async def ingest_spans(payload: dict):
         raise HTTPException(400, "No spans or events to ingest")
 
     with get_session() as db:
-        last_span_end = None
         session = db.exec(select(SessionRecord).where(SessionRecord.session_id == session_id)).first()
 
         if not session:
@@ -61,7 +60,7 @@ async def ingest_spans(payload: dict):
                 total_tokens=item.get("total_tokens"),
                 cost_usd=item.get("cost_usd"),
             )
-            last_span_end = span.end_time or span.start_time or last_span_end
+            session.include_span(span.start_time, span.end_time)
             db.add(span)
             inserted += 1
 
@@ -80,8 +79,6 @@ async def ingest_spans(payload: dict):
         session.span_count = (session.span_count or 0) + inserted
         session.total_tokens = (session.total_tokens or 0) + sum(item.get("total_tokens", 0) or 0 for item in spans)
         session.total_cost = (session.total_cost or 0) + sum(item.get("cost_usd", 0) or 0 for item in spans)
-        if last_span_end:
-            session.end_time = last_span_end
         session.status = "running"
 
         db.commit()
