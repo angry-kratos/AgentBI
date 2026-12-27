@@ -80,7 +80,7 @@ agentbi.init(
               className="input-shell font-mono"
               value={projectPath}
               onChange={(event) => setProjectPath(event.target.value)}
-              placeholder={"C:\\Users\\Akarsh Jha\\Desktop\\xe\\ai_dash\\sample_agents_project"}
+              placeholder={"C:\\path\\to\\my_agent_system"}
             />
           </label>
 
